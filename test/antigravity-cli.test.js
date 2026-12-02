@@ -18,6 +18,7 @@ assert.strictEqual(supportsPrintUsage([1, 1, 10]), false, "old agy must never re
 assert.strictEqual(supportsPrintUsage([1, 1, 11]), true);
 assert.strictEqual(supportsPrintUsage([1, 2, 0]), true);
 
+const now = Date.parse("2026-09-01T00:00:00Z");
 const tsv = [
   "Gemini Models\tWeekly Limit Remaining\t82%\t2026-09-07T12:00:00Z",
   "Gemini Models\tFive Hour Limit Remaining\t64%\t2026-09-01T18:00:00Z",
@@ -25,7 +26,7 @@ const tsv = [
   "Claude and GPT models\tFive Hour Limit Remaining\t33%\t2026-09-01T17:30:00Z",
 ].join("\n");
 
-const windows = parseUsageTsv(tsv);
+const windows = parseUsageTsv(tsv, now);
 assert.deepStrictEqual(windows.map((item) => item.id), [
   "gemini-5h",
   "gemini-weekly",
@@ -69,29 +70,33 @@ const structured = JSON.stringify({
     },
   },
 });
-const parsedJson = parseUsageJson(structured);
-assert.deepStrictEqual(parsedJson.map((item) => item.id), [
+const parsedJson = parseUsageJson(structured, now);
+const detected = parsedJson.filter((item) => item.remainingPct != null);
+assert.deepStrictEqual(detected.map((item) => item.id), [
   "gemini-5h",
   "gemini-weekly",
   "3p-weekly",
   "gemini-argon-wtu-weekly",
 ]);
-assert.deepStrictEqual(parsedJson.map((item) => item.remainingPct), [0, 82.41, 53, 37]);
+assert.deepStrictEqual(detected.map((item) => item.remainingPct), [0, 82.41, 53, 37]);
+assert.strictEqual(parsedJson.find((item) => item.id === "missing").remainingPct, null);
+assert.strictEqual(parsedJson.find((item) => item.id === "invalid").remainingPct, null);
+assert.ok(!parsedJson.some((item) => item.id === "disabled"));
 assert.strictEqual(parsedJson.find((item) => item.id === "gemini-5h").usedPct, 100);
 assert.strictEqual(parsedJson.find((item) => item.id === "gemini-argon-wtu-weekly").label, "Gemini 4 Argon 주간 한도");
 assert.strictEqual(parsedJson.find((item) => item.id === "gemini-weekly").label, "Gemini 주간 한도");
 assert.ok(Number.isFinite(parsedJson.find((item) => item.id === "gemini-argon-wtu-weekly").resetAt));
-assert.deepStrictEqual(parseUsageOutput(structured), parsedJson);
-assert.deepStrictEqual(parseUsageOutput(tsv), windows);
+assert.deepStrictEqual(parseUsageOutput(structured, now), parsedJson);
+assert.deepStrictEqual(parseUsageOutput(tsv, now), windows);
 assert.deepStrictEqual(parseUsageJson('{"status":"ERROR","command":{"data":{"groups":[]}}}'), []);
 assert.deepStrictEqual(parseUsageJson("{invalid"), []);
-assert.deepStrictEqual(parseUsageJson('{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","remaining_fraction":null,"name":"Weekly Limit Remaining"}]}]}'), []);
+assert.strictEqual(parseUsageJson('{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","remaining_fraction":null,"name":"Weekly Limit Remaining"}]}]}', now)[0].remainingPct, null);
 
 const separateTsv = parseUsageTsv([
   "Gemini Models\tWeekly Limit Remaining\t70%\t2026-11-29T12:00:00Z",
   "Gemini 4 Argon\tWeekly Limit Remaining\t25%\t2026-11-30T12:00:00Z",
   "Claude and GPT models\tWeekly Limit Remaining\t33%\t2026-12-01T12:00:00Z",
-].join("\n"));
+].join("\n"), now);
 assert.deepStrictEqual(separateTsv.map((item) => item.id), [
   "gemini-weekly",
   "3p-weekly",
@@ -99,4 +104,20 @@ assert.deepStrictEqual(separateTsv.map((item) => item.id), [
 ]);
 assert.strictEqual(separateTsv[2].remainingPct, 25);
 
+const fixture = (remaining_fraction, reset_time) => parseUsageJson(JSON.stringify({
+  groups: [{ name: "Gemini Models", buckets: [{ id: "gemini-weekly", window: "weekly", remaining_fraction, reset_time }] }],
+}), now)[0];
+for (const raw of [null, undefined, "", " ", true, false, [], {}, "not-a-number", -0.1, 1.1]) {
+  const row = fixture(raw, "2026-09-07T00:00:00Z");
+  assert.strictEqual(row.remainingPct, null, "invalid fractions must remain unknown");
+  assert.strictEqual(row.usedPct, null);
+  assert.strictEqual(row.quotaUnavailable, true);
+}
+assert.strictEqual(fixture(1, null).remainingPct, null, "full reading without reset evidence must not show 100%");
+assert.strictEqual(fixture(1, "2026-08-31T00:00:00Z").remainingPct, null);
+assert.strictEqual(fixture(1, "2026-09-07T00:00:00Z").remainingPct, 100);
+assert.strictEqual(fixture(0, "2026-09-07T00:00:00Z").remainingPct, 0);
+assert.ok(fixture(0.9999999999, "2026-09-07T00:00:00Z").remainingPct < 100);
+assert.strictEqual(parseUsageTsv("Gemini Models\tWeekly Limit Remaining\t100%", now)[0].remainingPct, null);
+assert.strictEqual(parseUsageTsv("Gemini Models\tWeekly Limit Remaining\tN/A", now)[0].remainingPct, null);
 console.log("Antigravity CLI live usage tests passed");
