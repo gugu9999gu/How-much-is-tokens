@@ -34,7 +34,7 @@ TYPE         MODEL                                              USAGE  RESET
 GOOGLE       gemini-3.1-pro-high                                  82%  2026-09-10T10:00:00Z
 GOOGLE       gemini-3-flash                                       73%  2026-09-10T11:00:00Z
 ANTHROPIC    claude-sonnet-4-5                                    61%  2026-09-10T12:00:00Z
-`);
+`, Date.parse("2026-09-10T00:00:00Z"));
 assert.strictEqual(windows.length, 3);
 assert.strictEqual(windows[0].label, "gemini-3.1-pro-high");
 assert.strictEqual(windows[0].remainingPct, 82);
@@ -73,4 +73,11 @@ assert.deepStrictEqual(combineAntigravityRows(saved, { ...current, stale: true }
 ]);
 assert.deepStrictEqual(combineAntigravityRows([], current), [current]);
 
+const unverified = fallbackWindows({ summary: { gemPro: 100, gemFlash: null, claude: 0 } });
+assert.deepStrictEqual(unverified.map((row) => row.remainingPct), [null, null, 0]);
+const noReading = parseAccountInfo("GOOGLE gemini-pro N/A -");
+assert.strictEqual(noReading[0].remainingPct, null);
+const undetected = combineAntigravityRows(saved, { ...current, status: "error", remainingPct: null, usageUnavailable: true });
+assert.strictEqual(undetected[0].accountLabel, "현재 CLI · 감지 안 됨");
+assert.strictEqual(undetected[0].remainingPct, null);
 console.log("Antigravity encrypted multi-account adapter tests passed");
