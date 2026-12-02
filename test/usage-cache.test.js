@@ -168,5 +168,12 @@ assert.strictEqual(cachedB.creditBalances[0].balance, 20);
 const staleB = applyUsageFallback({ id: "codex", accountKey: accountB, name: "Codex", status: "error" }, now + 200, accountFile);
 assert.strictEqual(staleB.remainingPct, 83, "account B must never inherit account A's cache");
 
+const antiFull = { id: "antigravity", status: "ok", remainingPct: 100,
+  windows: [{ id: "gemini-weekly", label: "Gemini", remainingPct: 100, resetAt: now + 60000 }] };
+assert.strictEqual(saveProviderSnapshot(antiFull, now, file), true);
+const antiUnknown = { id: "antigravity", status: "error", usageUnavailable: true, remainingPct: null,
+  windows: [{ id: "gemini-weekly", label: "Gemini", remainingPct: null }] };
+assert.deepStrictEqual(applyUsageFallback(antiUnknown, now + 1000, file), antiUnknown,
+  "failed detection must not revive a cached full reading");
 fs.rmSync(dir, { recursive: true, force: true });
 console.log("persistent usage / account-isolated credit cache tests passed");
