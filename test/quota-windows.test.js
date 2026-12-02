@@ -32,7 +32,7 @@ const antigravityWindows = windowsForAccount({
     "3p-5h": { remaining_fraction: 0.5, reset_in_seconds: 1800 },
     "3p-weekly": { remaining_fraction: 0.4, reset_in_seconds: 172800 },
   },
-});
+}, Date.parse("2026-09-01T00:01:00Z"));
 assert.strictEqual(antigravityWindows.length, 4);
 assert.ok(antigravityWindows.some((win) => win.label.includes("Gemini 5시간 한도")));
 assert.ok(antigravityWindows.some((win) => win.label.includes("Gemini 주간 한도")));
