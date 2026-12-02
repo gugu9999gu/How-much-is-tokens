@@ -220,7 +220,7 @@ function renderQuotaNumber(win, provider) {
       <strong${remaining == null ? ' class="quota-unavailable"' : ""}>${remaining == null ? "—" : pctLabel(remaining) + "<em>%</em>"}</strong>
       <div>
         <b>${win.label}</b>
-        ${reset ? `<small>${reset}</small>` : ""}
+        ${remaining == null ? "<small>감지 안 됨</small>" : reset ? `<small>${reset}</small>` : ""}
       </div>
     </div>
   `;
