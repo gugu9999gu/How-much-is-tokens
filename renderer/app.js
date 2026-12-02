@@ -87,7 +87,15 @@ function parseAccountProfiles(text) {
   return rows;
 }
 
+function finiteQuotaPct(value) {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  if (typeof value === "string" && !value.trim()) return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 && number <= 100 ? number : null;
+}
+
 function tone(pct) {
+  pct = finiteQuotaPct(pct);
   if (pct == null) return "var(--login)";
   if (pct <= 12) return "var(--bad)";
   if (pct <= 35) return "var(--warn)";
@@ -95,8 +103,31 @@ function tone(pct) {
 }
 
 function pctLabel(pct) {
-  if (pct == null) return "--";
-  return `${Math.round(pct)}`;
+  const value = finiteQuotaPct(pct);
+  if (value == null) return "--";
+  // A rounded near-full reading must not masquerade as a measured 100%.
+  return String(value === 100 ? 100 : Math.min(99, Math.round(value)));
+}
+
+function quotaValueText(pct) {
+  return finiteQuotaPct(pct) == null ? "감지 안 됨" : pctLabel(pct) + "%";
+}
+
+function quotaTone(win, provider) {
+  const remaining = finiteQuotaPct(win && win.remainingPct);
+  if (remaining == null || quotaRank(win) !== 0) return tone(remaining);
+  const id = String(win.id || "").toLowerCase().replace(/_/g, "-");
+  const global = /^(session|five-hour|5h)$/.test(id);
+  const family = id.match(/^(.+)-(?:5h|five-hour|session)$/);
+  const windows = Array.isArray(provider && provider.windows) ? provider.windows : [];
+  const weekly = windows.filter((candidate) => {
+    if (!candidate || quotaRank(candidate) !== 1 || String(candidate.accountId || "") !== String(win.accountId || "")) return false;
+    const key = String(candidate.id || "").toLowerCase().replace(/_/g, "-");
+    // Only the shared weekly allowance, or the exact matching model pool.
+    if (global) return /^(weekly(?:-all)?|seven-day)$/.test(key);
+    return family && (key === family[1] + "-weekly" || key === family[1] + "-seven-day");
+  }).map((candidate) => finiteQuotaPct(candidate.remainingPct)).filter((pct) => pct != null);
+  return tone(weekly.length ? Math.min(remaining, ...weekly) : remaining);
 }
 
 function escapeHtml(value) {
@@ -148,45 +179,45 @@ function groupProviders(providers) {
   return groups;
 }
 
-function renderQuotaRing(win) {
-  const remaining = win.remainingPct;
+function renderQuotaRing(win, provider) {
+  const remaining = finiteQuotaPct(win.remainingPct);
   const reset = resetText(win.resetAt);
   return `
     <div class="quota-ring-item">
-      <div class="quota-ring" style="--pct:${remaining ?? 0}; --tone:${tone(remaining)};">
-        <span>${pctLabel(remaining)}%</span>
+      <div class="quota-ring" style="--pct:${remaining ?? 0}; --tone:${quotaTone(win, provider)};">
+        <span>${remaining == null ? "—" : quotaValueText(remaining)}</span>
       </div>
       <div class="quota-ring-copy">
         <b>${win.label}</b>
-        ${reset ? `<small>${reset}</small>` : ""}
+        ${remaining == null ? "<small>감지 안 됨</small>" : reset ? `<small>${reset}</small>` : ""}
       </div>
     </div>
   `;
 }
 
-function renderQuotaBar(win) {
-  const remaining = win.remainingPct;
+function renderQuotaBar(win, provider) {
+  const remaining = finiteQuotaPct(win.remainingPct);
   const reset = resetText(win.resetAt);
   return `
     <div class="quota-bar-item">
       <div class="quota-bar-head">
         <b>${win.label}</b>
-        <strong>${pctLabel(remaining)}%</strong>
+        <strong${remaining == null ? ' class="quota-unavailable"' : ""}>${quotaValueText(remaining)}</strong>
       </div>
       <div class="quota-bar-track">
-        <i style="--pct:${remaining ?? 0}; --tone:${tone(remaining)};"></i>
+        <i style="--pct:${remaining ?? 0}; --tone:${quotaTone(win, provider)};"></i>
       </div>
       ${reset ? `<small>${reset}</small>` : ""}
     </div>
   `;
 }
 
-function renderQuotaNumber(win) {
-  const remaining = win.remainingPct;
+function renderQuotaNumber(win, provider) {
+  const remaining = finiteQuotaPct(win.remainingPct);
   const reset = resetText(win.resetAt);
   return `
-    <div class="quota-number-item" style="--tone:${tone(remaining)};">
-      <strong>${pctLabel(remaining)}<em>%</em></strong>
+    <div class="quota-number-item" style="--tone:${quotaTone(win, provider)};">
+      <strong${remaining == null ? ' class="quota-unavailable"' : ""}>${remaining == null ? "—" : pctLabel(remaining) + "<em>%</em>"}</strong>
       <div>
         <b>${win.label}</b>
         ${reset ? `<small>${reset}</small>` : ""}
@@ -195,20 +226,20 @@ function renderQuotaNumber(win) {
   `;
 }
 
-function renderQuotaVisual(win) {
-  if (visualization === "bar") return renderQuotaBar(win);
-  if (visualization === "number") return renderQuotaNumber(win);
-  return renderQuotaRing(win);
+function renderQuotaVisual(win, provider) {
+  if (visualization === "bar") return renderQuotaBar(win, provider);
+  if (visualization === "number") return renderQuotaNumber(win, provider);
+  return renderQuotaRing(win, provider);
 }
 
 function renderSummaryVisual(provider) {
-  const remaining = provider.status === "ok" ? provider.remainingPct : null;
-  const display = provider.status === "ok" ? pctLabel(remaining) : "·";
+  const remaining = provider.status === "ok" ? finiteQuotaPct(provider.remainingPct) : null;
+  const display = remaining == null ? "—" : pctLabel(remaining);
 
   if (visualization === "bar") {
     return `
       <div class="summary-bar">
-        <strong>${provider.status === "ok" ? `${display}%` : "--"}</strong>
+        <strong>${remaining == null ? "—" : display + "%"}</strong>
         <div><i style="--pct:${remaining ?? 0}; --tone:${tone(remaining)};"></i></div>
       </div>
     `;
@@ -218,7 +249,7 @@ function renderSummaryVisual(provider) {
     return `
       <div class="summary-number" style="--tone:${tone(remaining)};">
         <strong>${provider.status === "ok" ? display : "--"}</strong>
-        <span>%</span>
+        ${remaining == null ? "" : "<span>%</span>"}
       </div>
     `;
   }
@@ -476,20 +507,22 @@ function compactQuotaPriority(provider, win) {
 
 function compactQuotaWindows(provider) {
   const windows = (Array.isArray(provider && provider.windows) ? provider.windows : [])
-    .filter((win) => win && win.remainingPct != null && win.remainingPct !== "" && Number.isFinite(Number(win.remainingPct)));
+    .filter((win) => win && typeof win === "object" && (win.id || win.label));
   const preferred = windows.filter((win) => quotaRank(win) < 5)
     .sort((a, b) => compactQuotaPriority(provider, a) - compactQuotaPriority(provider, b));
-  const chosen = (preferred.length ? preferred : windows).slice(0, 3);
+  // Keep all reported Antigravity model pools, including unknown rows.
+  const chosen = baseProviderId(provider) === "antigravity"
+    ? [...windows].sort((a, b) => quotaRank(a) - quotaRank(b))
+    : (preferred.length ? preferred : windows).slice(0, 3);
   if (chosen.length) return chosen;
-  if (provider && provider.status === "ok" && provider.remainingPct != null &&
-      provider.remainingPct !== "" && Number.isFinite(Number(provider.remainingPct))) {
+  if (provider && provider.status === "ok" && finiteQuotaPct(provider.remainingPct) != null) {
     return [{ id: "primary", label: "잔여", remainingPct: Number(provider.remainingPct), resetAt: provider.resetAt }];
   }
   return [];
 }
 
 function compactWeeklyResetText(win, now = Date.now()) {
-  if (quotaRank(win) !== 1 || !win || win.resetAt == null || win.resetAt === "") return "";
+  if (quotaRank(win) !== 1 || !win || finiteQuotaPct(win.remainingPct) == null || win.resetAt == null || win.resetAt === "") return "";
   const timestamp = Number(win.resetAt);
   // Do not present an unavailable, invalid or expired reset timestamp as a future date.
   if (!Number.isFinite(timestamp) || timestamp <= now) return "";
@@ -516,21 +549,22 @@ function renderCompactQuotas(provider) {
   return `<div class="compact-quotas">${windows.map((win) => {
     const renewal = shared && win === weekly ? "" : compactWeeklyResetText(win, now);
     const renewalLabel = shared && win === fable ? "주간·Fable 갱신 " : "갱신 ";
+    const remaining = finiteQuotaPct(win.remainingPct);
     return `
-    <div class="compact-quota">
+    <div class="compact-quota${remaining == null ? " compact-quota-unavailable" : ""}">
       <span>${escapeHtml(win.label || "한도")}</span>
-      <span class="track"><i style="--pct:${Number(win.remainingPct) || 0}; --tone:${tone(win.remainingPct)};"></i></span>
-      <b>${pctLabel(win.remainingPct)}%</b>
+      <span class="track">${remaining == null ? "" : `<i style="--pct:${remaining}; --tone:${quotaTone(win, provider)};"></i>`}</span>
+      <b${remaining == null ? ' class="quota-unavailable"' : ""}>${quotaValueText(remaining)}</b>
       ${renewal ? '<small class="compact-quota-reset">' + renewalLabel + escapeHtml(renewal) + '</small>' : ""}
     </div>`;
   }).join("")}</div>`;
 }
 
 function measuredUsagePct(source) {
-  const used = Number(source && source.usedPct);
-  if (Number.isFinite(used)) return used;
-  const remaining = Number(source && source.remainingPct);
-  if (Number.isFinite(remaining)) return 100 - remaining;
+  const used = finiteQuotaPct(source && source.usedPct);
+  if (used != null) return used;
+  const remaining = finiteQuotaPct(source && source.remainingPct);
+  if (remaining != null) return 100 - remaining;
   return null;
 }
 
@@ -597,8 +631,8 @@ function renderProviderCard(provider) {
   const statusLine =
     provider.status === "ok"
       ? (showFiveInStatus
-        ? `5시간 ${pctLabel(fiveHour.remainingPct)}%${resetLabel ? ` · ${resetLabel}` : ""}`
-        : resetLabel)
+        ? `5시간 ${quotaValueText(fiveHour.remainingPct)}${resetLabel ? ` · ${resetLabel}` : ""}`
+        : (provider.usageUnavailable ? "사용량 감지 안 됨" : resetLabel))
       : provider.status === "login"
         ? "로그인 필요"
         : provider.status === "missing"
@@ -613,7 +647,7 @@ function renderProviderCard(provider) {
     .join("");
   const quotaChips = showQuotaVisuals
     ? ""
-    : quotaWindows.map((win) => `<span class="chip">${win.label} ${pctLabel(win.remainingPct)}%</span>`).join("");
+    : quotaWindows.map((win) => `<span class="chip">${escapeHtml(win.label)} ${quotaValueText(win.remainingPct)}</span>`).join("");
   const chips = `${quotaChips}${extras}`;
   const credits = compact ? "" : renderCreditBalances(provider);
   const facts = compact ? "" : renderAccountMeta(provider);
@@ -622,7 +656,7 @@ function renderProviderCard(provider) {
 
   if (compact) {
     const compactStatus = provider.status === "ok"
-      ? (provider.limitReached ? "한도 도달" : "")
+      ? (provider.limitReached ? "한도 도달" : provider.usageUnavailable ? "사용량 감지 안 됨" : "")
       : provider.status === "login"
         ? "로그인 필요"
         : provider.status === "missing"
@@ -654,7 +688,7 @@ function renderProviderCard(provider) {
         <div class="meta">
           ${renderProviderTitle(provider, account, plan)}
           <div class="sub">${statusLine}${provider.stale ? " · 이전 값" : ""}</div>
-          <div class="quota-visuals quota-${visualization}s">${quotaWindows.map(renderQuotaVisual).join("")}</div>
+          <div class="quota-visuals quota-${visualization}s">${quotaWindows.map((win) => renderQuotaVisual(win, provider)).join("")}</div>
           ${facts}
           ${credits}
           ${extras ? `<div class="windows">${extras}</div>` : ""}
