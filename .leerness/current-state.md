@@ -18,9 +18,9 @@ doNotStore:
 Updated: 2026-12-04
 
 ## Now
-- T-0016/T-0017: v1.0.53에 1% 색상 보간과 Claude Fable 공용 주간 한도 색상 연동 구현. 로컬 전체 npm test 통과, Windows CI/공개 배포 검증 대기.
+- OpenAI·Anthropic API Tracking ID별 월간 비용·토큰·예산 잔여(계산) 및 다계정 저장 <!-- leerness:auto -->
+- T-0016/T-0017: v1.0.53에 1% 색상 보간과 Claude Fable 공용 주간 한도 색상 연동 구현. PR #48 및 main 87273fe의 Windows CI 47259223416/47259854389 성공, 공개 배포 run 47259854331 성공. 공개 EXE와 SHA256SUMS 일치 확인.
 - PR #42: OpenAI·Anthropic Tracking ID별 월간 API 비용·토큰·요청 수 조회 및 사용자 예산 잔여 계산(실제 크레딧과 분리) 구현. Windows 테스트·secure-storage·렌더러 smoke 성공, portable build 최종 확인 중.
-- 대기 중 <!-- leerness:auto -->
 - 사용량 카드 사실 칸은 계정 → 결제/한도 갱신 → 버전 → 리셋 쿠폰 순으로 고정했다. Claude 계정 ID는 `oauthAccount.accountUuid`와 OAuth profile `account.uuid`로 표시하고, 간소화 모드에서는 그 칸들의 보조 설명을 숨긴다.
 - 같은 계정으로 다시 로그인하면 새 프로필을 만들지 않고, 로그아웃으로 비활성화된 기존 프로필을 다시 연다. 계정 ID가 같은 활성 카드는 하나만 남긴다.
 - 개발 저장소 `gugu9999gu/How-much-is-tokens`는 Private, `gugu9999gu/How-much-is-tokens-releases`는 Public 바이너리 배포 전용으로 운영 중.
@@ -37,8 +37,8 @@ Updated: 2026-12-04
 - package/package-lock은 npm workflow run `34077244587`로 v1.0.25에 동기화했고 모든 일회성 validation/sync workflow는 feature branch에서 제거함.
 
 ## Next
-- PR #42 최종 Windows CI 확인, main 병합 및 사용자 Admin/Analytics API 자격증명으로 실제 조회 확인 필요.
 - 계획된 작업 없음 <!-- leerness:auto -->
+- PR #42 최종 Windows CI 확인, main 병합 및 사용자 Admin/Analytics API 자격증명으로 실제 조회 확인 필요.
 - 소스와 `.leerness`는 비공개 개발 저장소에만 둔다.
 
 ## Blockers

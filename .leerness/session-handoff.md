@@ -1,6 +1,6 @@
 # Session Handoff
 
-Last generated: 2026-10-26T03:07:31.143Z
+Last generated: 2026-12-04T03:38:30.163Z
 
 ## Completed
 - T-0001 Private 개발/Public Release 분리 및 Leerness 운영 경계 → next: 유지보수
@@ -17,9 +17,11 @@ Last generated: 2026-10-26T03:07:31.143Z
 - T-0012 Claude 사용량이 몇 시간 후 추적을 멈추고 재로그인을 요구하는 문제 → next: 유지보수
 - T-0013 The X Subscription 목록가를 Cursor, Grok, Grok Bot에 반영하고 v1.0.47로 공개 배포 → next: 유지보수
 - T-0014 통합 계정은 X Subscription 카드 한 장으로 표시하고 v1.0.48로 공개 배포 → next: 유지보수
+- T-0016 토큰 색상 1% 보간 및 Claude Fable 공용 주간 한도 색상 동기화, v1.0.53 공개 배포 → next: 유지보수
+- T-0017 v1.0.53 Windows 검증 및 공개 EXE/체크섬 배포 → next: 유지보수
 
 ## In Progress
-- 없음
+- T-0015 OpenAI·Anthropic API Tracking ID별 월간 비용·토큰·예산 잔여(계산) 및 다계정 저장 → next: PR CI 최종 빌드 확인 및 사용자 소유 관리자 계정으로 라이브 조회 검증
 
 ## Incomplete / Waiting / On Hold / Blocked
 - 없음
@@ -29,13 +31,6 @@ Last generated: 2026-10-26T03:07:31.143Z
 
 ## Verification
 ```
-- Initial validation run `33980256391` found an outdated settings-reset assertion after `openRouterProfiles` became safe-reset-preserved metadata; product code was not bypassed and the regression expectation was updated.
-- Validation run `33980334809` passed the complete regression suite and exposed four credential-shaped router test fixtures through Leerness secret scanning. Fixtures were rebuilt at runtime rather than adding a scanner exception.
-- Validation run `33980435204` passed the complete regression suite and Leerness gate, then Windows DPAPI smoke exposed a real configured-status cache invalidation bug after profile-secret mutation. The settings status cache now has an explicit invalidation boundary used by profile secret/token mutations.
-- Final pre-PR validation run `33980655618`: syntax checks, complete `npm test`, `npm run leerness:gate`, Windows DPAPI multi-profile secure-storage smoke, and Electron renderer smoke all succeeded.
-- Router unit tests cover 127.0.0.1 binding, local Bearer auth, 429 cooldown + priority failover, max-remaining selection, all-key 503 fail-closed, and no replay after a streaming response has begun.
-- Security tests verify raw API/Management/local router tokens are not persisted in `settings.json`, secret ciphertext is stored through Electron safeStorage, the renderer has no raw-token getter, and the localhost token is copied from main-process code only.
-- After pre-PR validation, request forwarding was further hardened to strip client credential-style headers (`x-api-key`, `api-key`, OpenAI key headers, cookie) and unauthenticated `/health` output was reduced to non-sensitive status only.
 - Network replay policy was further tightened: explicit 401/402/403/429 may fail over before response commit; network failure only retries idempotent/safe GET/HEAD/OPTIONS, while ambiguous POST failures return 502 without trying another key. Unit coverage was added for both paths.
 
 ## 2026-09-06 — v1.0.24 formal CI, merge, and public release
@@ -58,20 +53,17 @@ Last generated: 2026-10-26T03:07:31.143Z
 - Package/package-lock version sync run `34077244587` used npm's own version command and succeeded; both files now report `1.0.25`.
 - Final Windows feature-head validation run `34077476812`, including Grok Bot shared-auth presentation and filesystem collision avoidance for managed login profiles, passed syntax checks, the complete regression suite, Leerness gate, Windows secure-storage smoke, and Electron minimal-settings renderer smoke.
 - All one-time validation/version-sync workflows were deleted from the feature branch before opening the formal PR.
+
+## 2026-11-03 — Tracking ID key-level spend and user monthly budget
+- OpenAI Organization Costs and Completions Usage APIs document api_key_ids filtering; Anthropic Usage and Cost Analytics API documents the same API Key ID filter. The Tracking ID is not used for authentication.
+- Separate API profiles store Admin key and Tracking ID through OS safeStorage, and optional monthlyBudgetUsd in non-secret settings. Budget remaining is computed from official cost and never represented as provider prepaid credit.
+- Unit tests cover month boundaries, page completeness, budget normalization/overspending and profile isolation. Windows secure-storage smoke covers distinct Tracking IDs under one Admin key, duplicate checks, budget edit/clear, and encryption at rest.
+- PR #42 Windows run 41608804392: syntax, complete npm test, Leerness gate, Windows DPAPI smoke, renderer UI smoke and Antigravity smoke succeeded. Final portable build verification pending at time of this entry.
+- User-owned Admin/Analytics credential live billing remains unverified; do not claim production billing reconciliation.
 ```
 
 ## Recommended Direction
-- 다음 우선순위를 사용자와 정합니다.
+- OpenAI·Anthropic API Tracking ID별 월간 비용·토큰·예산 잔여(계산) 및 다계정 저장
 
 ## Next Exact Step
-- 없음
-
-## 2026-11-03 — OpenAI / Anthropic Tracking ID work
-### Completed
-- PR #42 implements per-key API analytics via official Admin / Analytics endpoints, secured credentials, user-defined budget remaining, and tracking ID form/editing.
-- Windows run 41608804392 passed tests, gate, DPAPI and renderer smoke through the build stage.
-### In Progress
-- Final Windows portable build and PR merge review.
-- Real organization Admin API live readings require user-owned credentials.
-### Next Exact Step
-- Confirm final PR run conclusion, merge PR #42 only after checks pass, then verify main workflow. Do not publish a new public binary without release preparation.
+- PR CI 최종 빌드 확인 및 사용자 소유 관리자 계정으로 라이브 조회 검증

@@ -120,11 +120,11 @@ Tasks:
 - [ ] 사용자 소유 관리자 자격증명으로 실제 API 값 검증
 
 ### M-0006. 1% 토큰 색상과 Claude Fable 주간 한도 동기화를 검증하고 v1.0.53 배포
-Status: in-progress
-Progress: 60%
+Status: done
+Progress: 100%
 Done-When: 0~100%의 색상 101개 및 Fable 공용 주간 한도 연동 검증, Windows CI 성공, 공개 v1.0.53 EXE/체크섬 게시 확인.
 
 Tasks:
 - [x] 1% 색상 보간과 Claude Fable 주간 한도 연동 구현 및 로컬 회귀 테스트
-- [ ] Windows 렌더러/보안 저장소/포터블 빌드 검증
-- [ ] 공개 v1.0.53 릴리스와 EXE/체크섬 확인
+- [x] Windows 렌더러/보안 저장소/포터블 빌드 검증
+- [x] 공개 v1.0.53 릴리스와 EXE/체크섬 확인

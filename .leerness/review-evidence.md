@@ -19,6 +19,9 @@ doNotStore:
 - Renderer smoke now checks 101 actual computed CSS colors, 1% rounding/unknown handling, Fable shared weekly exhaustion, smaller Fable allowance, account/provider isolation, legacy Fable IDs, all detailed modes, and unchanged displayed values/widths.
 - Code/design lens: reuse existing tone helpers and theme tokens; preserve quota measurements; warning colors reflect the limiting allowance and remain consistent across views.
 - Local Electron install could not finish because the local volume has insufficient free space. Electron smoke and portable packaging are pending Windows GitHub Actions; do not claim those checks passed locally.
+- PR #48 Windows CI `47259223416` completed successfully: syntax, complete regression suite, Leerness gate, Windows DPAPI smoke, renderer smoke (including 101 computed colors and Fable cases), Antigravity bridge and portable EXE packaging. Squash-merged to main as `87273fefec8b7b54f2b6bcd391e67bb7f247a1bd`; public release run `47259854331` started.
+- Main Windows CI `47259854389` and public release run `47259854331` both completed successfully. Public v1.0.53 is published with `How-much-is-tokens-1.0.53-portable.exe` (85,660,218 bytes) and `SHA256SUMS.txt`. Downloaded checksum matches GitHub's uploaded asset SHA-256 digest: `249eaf93aa5d8cdeb276bf35a93f0ca5c22688550cc6d5e95c91341e596a5fd6`.
+- Release: https://github.com/gugu9999gu/How-much-is-tokens-releases/releases/tag/v1.0.53
 # Review Evidence
 
 Verification command/result history. Append-only.
