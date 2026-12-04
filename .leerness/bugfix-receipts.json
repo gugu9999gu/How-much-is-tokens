@@ -1,0 +1,22 @@
+[
+  {
+    "id": "T-0016",
+    "repro": "node test/visualization.test.js",
+    "expectBad": "every 1% must produce a distinct rendered color",
+    "baseline": {
+      "at": "2026-12-04T03:24:36.666Z",
+      "failed": true,
+      "exit": 1,
+      "expectMatched": true,
+      "reproduced": 2,
+      "ms": 88
+    },
+    "rootCause": "tone() used three fixed colors; quotaTone() only synchronized five-hour windows and skipped Fable weekly windows.",
+    "siblingScope": {
+      "checked": [
+        "All compact and detailed quota renderers reuse tone()/quotaTone(); shared allowance matching stays within the same account and Antigravity model family."
+      ]
+    },
+    "previousGuardGap": null
+  }
+]

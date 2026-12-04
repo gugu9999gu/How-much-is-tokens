@@ -190,14 +190,108 @@ app.whenReady().then(async () => {
     assert.deepStrictEqual(sharedClaudeReset.legacy.resets, sharedClaudeReset.shared.resets, "legacy Claude weekly/Fable IDs must also combine");
     assert.strictEqual(sharedClaudeReset.secondAccount.resets.length, 2, "each account must use its own timestamps");
 
-    const quotaDisplay = await win.webContents.executeJavaScript("(() => {\n  const session = { id: \"session\", label: \"5시간 한도\", remainingPct: 90 };\n  const weekly = { id: \"weekly-all\", label: \"주간 한도\", remainingPct: 8 };\n  const fable = { id: \"weekly-scoped-fable\", label: \"Fable 주간 한도\", remainingPct: 1 };\n  const provider = { id: \"claude:profile:warning\", providerId: \"claude\", status: \"ok\", windows: [session, weekly, fable] };\n  const el = document.createElement(\"div\");\n  el.innerHTML = renderCompactQuotas(provider);\n  const first = el.querySelector(\".compact-quota\");\n  const gemini = { id: \"gemini-5h\", label: \"Gemini 5시간 한도\", remainingPct: 90 };\n  const ag = { id: \"antigravity\", providerId: \"antigravity\", status: \"ok\", windows: [\n    gemini, {id:\"gemini-weekly\", label:\"Gemini 주간 한도\", remainingPct:25},\n    {id:\"3p-weekly\",label:\"Claude/GPT 주간 한도\",remainingPct:0},\n    {id:\"gemini-argon-weekly\",label:\"Gemini Argon 주간 한도\",remainingPct:null},\n  ] };\n  const unknown = ag.windows[3];\n  const container = document.createElement(\"div\");\n  container.innerHTML = renderCompactQuotas(ag);\n  const unknownRow = container.querySelector(\".compact-quota-unavailable\");\n  const unrelated = { ...provider, windows: [session, {...weekly,remainingPct:90}, fable] };\n  const lowSession = {...session, remainingPct:8};\n  const otherAccount = {...ag, windows:[{...gemini, accountId:\"a\"}, {...ag.windows[1], accountId:\"b\"}]};\n  return {\n    warningColor: first.querySelector(\".track i\").style.getPropertyValue(\"--tone\").trim(),\n    unchangedGauge: first.querySelector(\".track i\").style.getPropertyValue(\"--pct\").trim(),\n    unchangedPct: first.querySelector(\"b\").textContent,\n    geminiColor: quotaTone(gemini, ag),\n    notFable: quotaTone(session, unrelated),\n    lowSession: quotaTone(lowSession, unrelated),\n    isolated: quotaTone(otherAccount.windows[0], otherAccount),\n    unknown: unknownRow && unknownRow.querySelector(\"b\").textContent,\n    unknownNoGauge: !!unknownRow && !unknownRow.querySelector(\".track i\"),\n    allGeminiRows: container.querySelectorAll(\".compact-quota\").length,\n    ring: renderQuotaRing(unknown, ag).includes(\"감지 안 됨\"),\n    bar: renderQuotaBar(unknown, ag).includes(\"감지 안 됨\"),\n    number: renderQuotaNumber(unknown, ag).includes(\"감지 안 됨\"),\n    detailWarn: renderQuotaRing(session, provider).includes(\"--tone:var(--bad)\"),\n    nearFull: quotaValueText(99.999), actualFull: quotaValueText(100), zero: quotaValueText(0),\n    invalid: [null,undefined,\"\",true,NaN].map(quotaValueText),\n  };\n})()");
-    assert.strictEqual(quotaDisplay.warningColor, "var(--bad)");
+    const colorSteps = await win.webContents.executeJavaScript(`(() => {
+      const probe = document.createElement('i');
+      document.body.append(probe);
+      const colors = Array.from({ length: 101 }, (_, pct) => {
+        probe.style.backgroundColor = tone(pct);
+        return getComputedStyle(probe).backgroundColor;
+      });
+      probe.remove();
+      return {
+        colors,
+        unavailable: [null, undefined, '', true, NaN, -1, 101].map(tone),
+        fractionalStep: tone(64.2) === tone(64.4) && tone(64.6) === tone(65),
+        nearFull: tone(99.999) === tone(99) && tone(100) !== tone(99),
+      };
+    })()`);
+    assert.strictEqual(new Set(colorSteps.colors).size, 101, 'every 1% must produce a distinct rendered color');
+    assert.ok(!colorSteps.colors.includes('rgba(0, 0, 0, 0)'), 'all quota colors must be valid CSS');
+    assert.ok(colorSteps.unavailable.every((color) => color === 'var(--login)'));
+    assert.ok(colorSteps.fractionalStep && colorSteps.nearFull, 'color steps must agree with the displayed percentage');
+
+    const fableColors = await win.webContents.executeJavaScript(`(() => {
+      const weekly = { id: 'weekly-all', label: '주간 한도', remainingPct: 24 };
+      const fable = { id: 'weekly-scoped-fable', label: 'Fable 주간 한도', remainingPct: 82 };
+      const provider = { id: 'claude:profile:colors', providerId: 'claude', status: 'ok', windows: [weekly, fable] };
+      const sample = (row, windows = [weekly, row], overrides = {}) => quotaTone(row, { ...provider, windows, ...overrides });
+      const legacy = { ...fable, id: 'fable' };
+      const otherAccount = { ...fable, accountId: 'other' };
+      const compact = document.createElement('div');
+      compact.innerHTML = renderCompactQuotas(provider);
+      const compactRow = compact.querySelectorAll('.compact-quota')[1];
+      const expected = tone(24);
+      return {
+        synchronized: sample(fable) === expected,
+        legacy: sample(legacy, [{ ...weekly, id: 'seven_day' }, legacy]) === expected,
+        ownLimit: sample({ ...fable, remainingPct: 7 }) === tone(7),
+        exhaustedWeekly: sample(fable, [{ ...weekly, remainingPct: 0 }, fable]) === tone(0),
+        noWeekly: sample(fable, [fable]) === tone(82),
+        unavailableWeekly: sample(fable, [{ ...weekly, remainingPct: null }, fable]) === tone(82),
+        unavailableFable: sample({ ...fable, remainingPct: null }) === 'var(--login)',
+        otherAccount: sample(otherAccount, [{ ...weekly, accountId: 'first' }, otherAccount]) === tone(82),
+        sameAccount: sample({ ...fable, accountId: 'first' }, [{ ...weekly, accountId: 'first' }]) === expected,
+        otherProvider: sample(fable, [weekly, fable], { providerId: 'antigravity' }) === tone(82),
+        unrelatedModel: sample({ ...fable, id: 'weekly-scoped-sonnet', label: 'Sonnet 주간 한도' }) === tone(82),
+        compact: compactRow.querySelector('.track i').style.getPropertyValue('--tone').trim() === expected,
+        compactPct: compactRow.querySelector('b').textContent,
+        compactWidth: compactRow.querySelector('.track i').style.getPropertyValue('--pct').trim(),
+        detailed: [renderQuotaBar, renderQuotaRing, renderQuotaNumber].every((render) => render(fable, provider).includes('--tone:' + expected)),
+      };
+    })()`);
+    assert.strictEqual(fableColors.compactPct, '82%', 'Fable must keep its measured percentage');
+    assert.strictEqual(fableColors.compactWidth, '82', 'Fable must keep its measured gauge length');
+    for (const [name, result] of Object.entries(fableColors)) {
+      if (name !== 'compactPct' && name !== 'compactWidth') assert.strictEqual(result, true, 'Fable color: ' + name);
+    }
+
+    const quotaDisplay = await win.webContents.executeJavaScript(`(() => {
+      const session = { id: 'session', label: '5시간 한도', remainingPct: 90 };
+      const weekly = { id: 'weekly-all', label: '주간 한도', remainingPct: 8 };
+      const fable = { id: 'weekly-scoped-fable', label: 'Fable 주간 한도', remainingPct: 1 };
+      const provider = { id: 'claude:profile:warning', providerId: 'claude', status: 'ok', windows: [session, weekly, fable] };
+      const el = document.createElement('div');
+      el.innerHTML = renderCompactQuotas(provider);
+      const first = el.querySelector('.compact-quota');
+      const gemini = { id: 'gemini-5h', label: 'Gemini 5시간 한도', remainingPct: 90 };
+      const ag = { id: 'antigravity', providerId: 'antigravity', status: 'ok', windows: [
+        gemini, { id: 'gemini-weekly', label: 'Gemini 주간 한도', remainingPct: 25 },
+        { id: '3p-weekly', label: 'Claude/GPT 주간 한도', remainingPct: 0 },
+        { id: 'gemini-argon-weekly', label: 'Gemini Argon 주간 한도', remainingPct: null },
+      ] };
+      const unknown = ag.windows[3];
+      const container = document.createElement('div');
+      container.innerHTML = renderCompactQuotas(ag);
+      const unknownRow = container.querySelector('.compact-quota-unavailable');
+      const unrelated = { ...provider, windows: [session, { ...weekly, remainingPct: 90 }, fable] };
+      const otherAccount = { ...ag, windows: [{ ...gemini, accountId: 'a' }, { ...ag.windows[1], accountId: 'b' }] };
+      return {
+        warningColor: first.querySelector('.track i').style.getPropertyValue('--tone').trim(),
+        unchangedGauge: first.querySelector('.track i').style.getPropertyValue('--pct').trim(),
+        unchangedPct: first.querySelector('b').textContent,
+        geminiColor: quotaTone(gemini, ag),
+        notFable: quotaTone(session, unrelated),
+        lowSession: quotaTone({ ...session, remainingPct: 8 }, unrelated),
+        isolated: quotaTone(otherAccount.windows[0], otherAccount),
+        expected: { low: tone(8), weekly: tone(25), high: tone(90) },
+        unknown: unknownRow && unknownRow.querySelector('b').textContent,
+        unknownNoGauge: !!unknownRow && !unknownRow.querySelector('.track i'),
+        allGeminiRows: container.querySelectorAll('.compact-quota').length,
+        ring: renderQuotaRing(unknown, ag).includes('감지 안 됨'),
+        bar: renderQuotaBar(unknown, ag).includes('감지 안 됨'),
+        number: renderQuotaNumber(unknown, ag).includes('감지 안 됨'),
+        detailWarn: renderQuotaRing(session, provider).includes('--tone:' + tone(8)),
+        nearFull: quotaValueText(99.999), actualFull: quotaValueText(100), zero: quotaValueText(0),
+        invalid: [null, undefined, '', true, NaN].map(quotaValueText),
+      };
+    })()`);
+    assert.strictEqual(quotaDisplay.warningColor, quotaDisplay.expected.low);
     assert.strictEqual(quotaDisplay.unchangedGauge, "90");
     assert.strictEqual(quotaDisplay.unchangedPct, "90%");
-    assert.strictEqual(quotaDisplay.geminiColor, "var(--warn)", "Gemini 5h must use its own weekly pool, not third-party weekly");
-    assert.strictEqual(quotaDisplay.notFable, "var(--ok)", "Fable must not color the shared 5h meter");
-    assert.strictEqual(quotaDisplay.lowSession, "var(--bad)");
-    assert.strictEqual(quotaDisplay.isolated, "var(--ok)", "other account weekly quota must not affect color");
+    assert.strictEqual(quotaDisplay.geminiColor, quotaDisplay.expected.weekly, "Gemini 5h must use its own weekly pool, not third-party weekly");
+    assert.strictEqual(quotaDisplay.notFable, quotaDisplay.expected.high, "Fable must not color the shared 5h meter");
+    assert.strictEqual(quotaDisplay.lowSession, quotaDisplay.expected.low);
+    assert.strictEqual(quotaDisplay.isolated, quotaDisplay.expected.high, "other account weekly quota must not affect color");
     assert.strictEqual(quotaDisplay.unknown, "감지 안 됨");
     assert.strictEqual(quotaDisplay.unknownNoGauge, true);
     assert.strictEqual(quotaDisplay.allGeminiRows, 4, "all reported Antigravity pools remain visible in compact mode");
