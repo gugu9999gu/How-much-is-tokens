@@ -97,9 +97,11 @@ function finiteQuotaPct(value) {
 function tone(pct) {
   pct = finiteQuotaPct(pct);
   if (pct == null) return "var(--login)";
-  if (pct <= 12) return "var(--bad)";
-  if (pct <= 35) return "var(--warn)";
-  return "var(--ok)";
+  // Match the displayed integer, blending red -> yellow -> green at each 1%.
+  const step = Number(pctLabel(pct));
+  const low = step <= 35;
+  const mix = low ? step / 35 : (step - 35) / 65;
+  return `color-mix(in srgb, var(${low ? "--bad" : "--warn"}), var(${low ? "--warn" : "--ok"}) ${(mix * 100).toFixed(2)}%)`;
 }
 
 function pctLabel(pct) {
@@ -115,9 +117,12 @@ function quotaValueText(pct) {
 
 function quotaTone(win, provider) {
   const remaining = finiteQuotaPct(win && win.remainingPct);
-  if (remaining == null || quotaRank(win) !== 0) return tone(remaining);
-  const id = String(win.id || "").toLowerCase().replace(/_/g, "-");
-  const global = /^(session|five-hour|5h)$/.test(id);
+  const id = String(win && win.id || "").toLowerCase().replace(/_/g, "-");
+  const fable = baseProviderId(provider) === "claude" && quotaRank(win) === 1 &&
+    /\bfable\b/i.test(id + " " + String(win && win.label || ""));
+  if (remaining == null || (quotaRank(win) !== 0 && !fable)) return tone(remaining);
+  // Fable also consumes Claude's shared weekly allowance, in addition to its own.
+  const global = fable || /^(session|five-hour|5h)$/.test(id);
   const family = id.match(/^(.+)-(?:5h|five-hour|session)$/);
   const windows = Array.isArray(provider && provider.windows) ? provider.windows : [];
   const weekly = windows.filter((candidate) => {

@@ -12,6 +12,13 @@ doNotStore:
   - 민감한 개인정보 원문
 ---
 <!-- leerness:managed -->
+
+## 2026-12-04 — T-0016/T-0017: quota colors and Fable sharing
+- Baseline: `leerness bugfix start T-0016 --repro "node test/visualization.test.js" --expect-bad "every 1% must produce a distinct rendered color"` reproduced the old three-color behavior twice (exit 1).
+- After the change: `node test/visualization.test.js`, `node --check renderer/app.js`, `node --check test/renderer-layout-smoke.js`, and complete `npm test` passed.
+- Renderer smoke now checks 101 actual computed CSS colors, 1% rounding/unknown handling, Fable shared weekly exhaustion, smaller Fable allowance, account/provider isolation, legacy Fable IDs, all detailed modes, and unchanged displayed values/widths.
+- Code/design lens: reuse existing tone helpers and theme tokens; preserve quota measurements; warning colors reflect the limiting allowance and remain consistent across views.
+- Local Electron install could not finish because the local volume has insufficient free space. Electron smoke and portable packaging are pending Windows GitHub Actions; do not claim those checks passed locally.
 # Review Evidence
 
 Verification command/result history. Append-only.

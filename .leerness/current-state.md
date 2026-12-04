@@ -15,9 +15,10 @@ doNotStore:
 <!-- leerness:managed -->
 # Current State
 
-Updated: 2026-11-03
+Updated: 2026-12-04
 
 ## Now
+- T-0016/T-0017: v1.0.53에 1% 색상 보간과 Claude Fable 공용 주간 한도 색상 연동 구현. 로컬 전체 npm test 통과, Windows CI/공개 배포 검증 대기.
 - PR #42: OpenAI·Anthropic Tracking ID별 월간 API 비용·토큰·요청 수 조회 및 사용자 예산 잔여 계산(실제 크레딧과 분리) 구현. Windows 테스트·secure-storage·렌더러 smoke 성공, portable build 최종 확인 중.
 - 대기 중 <!-- leerness:auto -->
 - 사용량 카드 사실 칸은 계정 → 결제/한도 갱신 → 버전 → 리셋 쿠폰 순으로 고정했다. Claude 계정 ID는 `oauthAccount.accountUuid`와 OAuth profile `account.uuid`로 표시하고, 간소화 모드에서는 그 칸들의 보조 설명을 숨긴다.
