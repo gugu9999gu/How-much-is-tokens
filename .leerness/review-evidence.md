@@ -18,6 +18,8 @@ doNotStore:
 - Codex CLI update: tracked and paused widget-owned `codex app-server` children with Windows `taskkill /t /f` subtree cleanup during updates, evacuated/cleaned stale npm deterministic retire folders (`.codex-*`) before `npm install -g @openai/codex@latest` with atomic rename-and-rollback retry on `EBUSY`, and formatted actionable Korean lock errors.
 - Local verification: complete `npm test` (51/51 suites), `npm run test:renderer-layout` (6/6 Electron smoke scripts), `npm run test:secure-secrets` (3/3 Electron DPAPI smoke scripts), and `npm run leerness:gate` (0 failures) all passed.
 - Live verification on this Windows PC: `updateCli("codex")` upgraded `0.177.3` -> `0.179.0` and succeeded twice consecutively with zero `EBUSY` errors while 5 external `codex.exe` / `codex-code-mode-host.exe` processes remained running undisturbed; live Antigravity `fetchAll` reported `Google AI Pro` with `Gemini 5h`, `Gemini weekly`, `Claude/GPT 5h (100%)`, and `Claude/GPT weekly`.
+- Main push commit `6311f02417d4611c7e6cbe3f37190eaeb6cfaf4a` published `v1.0.54` to `gugu9999gu/How-much-is-tokens-releases` (`2026-12-18T00:56:17Z`). `How-much-is-tokens-1.0.54-portable.exe` (85,663,722 bytes) and `SHA256SUMS.txt` match GitHub's uploaded asset SHA-256 digest: `77ff36a2b06fcff825c34930725a0835f6640067e10bbc8cdc30d5f91eaf74a8`.
+- Release: https://github.com/gugu9999gu/How-much-is-tokens-releases/releases/tag/v1.0.54
 
 ## 2026-12-04 — T-0016/T-0017: quota colors and Fable sharing
 - Baseline: `leerness bugfix start T-0016 --repro "node test/visualization.test.js" --expect-bad "every 1% must produce a distinct rendered color"` reproduced the old three-color behavior twice (exit 1).

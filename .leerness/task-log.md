@@ -67,3 +67,6 @@ doNotStore:
 
 ## 2026-12-04 session-close
 - Generated session-handoff.md and refreshed current-state.md.
+
+## 2026-12-18
+- v1.0.54 공개 배포 완료 (`main` `6311f02`, `gugu9999gu/How-much-is-tokens-releases` `v1.0.54`, EXE SHA-256 `77ff36a2b06fcff825c34930725a0835f6640067e10bbc8cdc30d5f91eaf74a8`). Windows `codex` CLI 업데이트 `EBUSY` 복구·위젯 소유 `codex app-server` 일시 정지/프로세스 트리 정리 및 Antigravity 사용량·CLI 설치 복구 반영.
