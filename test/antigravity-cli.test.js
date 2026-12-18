@@ -116,8 +116,48 @@ for (const raw of [null, undefined, "", " ", true, false, [], {}, "not-a-number"
 assert.strictEqual(fixture(1, null).remainingPct, null, "full reading without reset evidence must not show 100%");
 assert.strictEqual(fixture(1, "2026-08-31T00:00:00Z").remainingPct, null);
 assert.strictEqual(fixture(1, "2026-09-07T00:00:00Z").remainingPct, 100);
+assert.strictEqual(fixture(1, "1970-01-01T00:00:00Z").remainingPct, 100, "official agy unstarted-window epoch sentinel must display 100%");
+assert.strictEqual(fixture(1, "1970-01-01T00:00:00Z").usedPct, 0);
+assert.strictEqual(fixture(1, "1970-01-01T00:00:00Z").resetAt, null);
+assert.strictEqual(fixture(null, "1970-01-01T00:00:00Z").remainingPct, null, "missing fraction must stay unknown even with epoch sentinel");
 assert.strictEqual(fixture(0, "2026-09-07T00:00:00Z").remainingPct, 0);
 assert.ok(fixture(0.9999999999, "2026-09-07T00:00:00Z").remainingPct < 100);
 assert.strictEqual(parseUsageTsv("Gemini Models\tWeekly Limit Remaining\t100%", now)[0].remainingPct, null);
+assert.strictEqual(parseUsageTsv("Claude and GPT models\tFive Hour Limit Remaining\t100%\t1970-01-01T00:00:00Z", now)[0].remainingPct, 100);
+assert.strictEqual(parseUsageTsv("Claude and GPT models\tFive Hour Limit Remaining\t100%\t1970-01-01T00:00:00Z", now)[0].resetAt, null);
 assert.strictEqual(parseUsageTsv("Gemini Models\tWeekly Limit Remaining\tN/A", now)[0].remainingPct, null);
+
+// Real agy 1.5.25 /usage JSON output (including stray notice line + unstarted 3p-5h).
+const agy1525 = [
+  "Notice: background check",
+  JSON.stringify({
+    status: "SUCCESS",
+    command: {
+      name: "usage",
+      data: {
+        groups: [
+          {
+            name: "Gemini Models",
+            buckets: [
+              { id: "gemini-weekly", name: "Weekly Limit Remaining", window: "weekly", remaining_fraction: 0.4946, reset_time: "2026-12-13T00:54:09Z" },
+              { id: "gemini-5h", name: "Five Hour Limit Remaining", window: "5h", remaining_fraction: 0.7452, reset_time: "2026-12-08T05:48:50Z" },
+            ],
+          },
+          {
+            name: "Claude and GPT models",
+            buckets: [
+              { id: "3p-weekly", name: "Weekly Limit Remaining", window: "weekly", remaining_fraction: 0.5, reset_time: "2026-12-14T10:40:25Z" },
+              { id: "3p-5h", name: "Five Hour Limit Remaining", window: "5h", remaining_fraction: 1, reset_time: "1970-01-01T00:00:00Z" },
+            ],
+          },
+        ],
+      },
+    },
+  }),
+].join("\n");
+const parsed1525 = parseUsageJson(agy1525, Date.parse("2026-12-08T01:12:32Z"));
+assert.deepStrictEqual(parsed1525.map((item) => item.id), ["gemini-5h", "gemini-weekly", "3p-5h", "3p-weekly"]);
+assert.strictEqual(parsed1525.find((item) => item.id === "3p-5h").remainingPct, 100);
+assert.strictEqual(parsed1525.find((item) => item.id === "3p-5h").resetAt, null);
+assert.strictEqual(parsed1525.find((item) => item.id === "3p-weekly").remainingPct, 50);
 console.log("Antigravity CLI live usage tests passed");

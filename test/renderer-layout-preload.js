@@ -81,6 +81,8 @@ let lastPayload = {
   settings: { ...settings },
 };
 const listeners = new Set();
+const cliListeners = new Set();
+let cliInstallCalls = [];
 
 function cloneSettings() {
   return {
@@ -207,9 +209,24 @@ contextBridge.exposeInMainWorld("tokenWidget", {
   getAntigravityAccountManagerStatus: async () => ({ installed: true, ready: true, goAvailable: true }),
   installAntigravityAccountManager: async () => ({ ok: true, status: { installed: true, ready: true } }),
   getCliVersions: async () => cliFixture(),
+  installCli: async (providerId) => {
+    cliInstallCalls.push(providerId);
+    const next = cliFixture().map((item) => item.providerId === providerId
+      ? { ...item, installed: true, installSupported: false, installedVersion: "1.5.25" }
+      : item);
+    for (const cb of cliListeners) setTimeout(() => cb(next), 0);
+    return { ok: true, providerId, status: next.find((item) => item.providerId === providerId), statuses: next };
+  },
   updateCli: async (providerId) => ({ ok: true, providerId, status: { providerId, installed: true, installedVersion: "latest" } }),
   autoUpdateCli: async () => ({ attempted: false, reason: "disabled", results: [] }),
-  onCliVersions: () => () => {},
+  onCliVersions: (callback) => {
+    cliListeners.add(callback);
+    return () => cliListeners.delete(callback);
+  },
+  emitCliVersionsForTest: (statuses) => {
+    for (const cb of cliListeners) cb(statuses);
+  },
+  getCliInstallCallsForTest: () => [...cliInstallCalls],
   getApiProviderCatalog: () => API_PROVIDER_CATALOG.map((provider) => ({ ...provider, credentials: provider.credentials.map((cred) => ({ ...cred })) })),
   saveApiProviderSecret: async (providerId, patch = {}) => {
     settings.apiProviderStatuses = { ...(settings.apiProviderStatuses || {}) };

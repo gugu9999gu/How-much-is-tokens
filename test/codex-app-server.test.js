@@ -4,7 +4,16 @@ const os = require("os");
 const path = require("path");
 const { EventEmitter } = require("events");
 const { PassThrough } = require("stream");
-const { rpcLine, refreshManagedAuth, nativeCodexExecutable } = require("../lib/codex-app-server");
+const {
+  rpcLine,
+  refreshManagedAuth,
+  nativeCodexExecutable,
+  isCodexAppServerPaused,
+  terminateChildTree,
+  trackAppServerChild,
+  withCodexAppServerPaused,
+} = require("../lib/codex-app-server");
+const { readAccountRateLimits } = require("../lib/codex-rate-limits");
 
 const shimDir = fs.mkdtempSync(path.join(os.tmpdir(), "codex-shim-"));
 const shim = path.join(shimDir, "codex.cmd");
@@ -37,7 +46,11 @@ function fakeSpawn() {
   const child = new EventEmitter();
   child.stdout = new PassThrough();
   child.stderr = new PassThrough();
-  child.kill = () => true;
+  child.kill = () => {
+    child.exitCode = 0;
+    setImmediate(() => child.emit("exit", 0));
+    return true;
+  };
   child.stdin = {
     write(line) {
       const msg = JSON.parse(String(line).trim());
@@ -67,6 +80,52 @@ function fakeSpawn() {
   assert.strictEqual(result.ok, true);
   assert.strictEqual(result.account.type, "chatgpt");
   assert.strictEqual(result.account.planType, "pro");
+
+  // Windows process-tree termination must invoke taskkill /t /f so grandchild
+  // codex-code-mode-host.exe processes cannot stay alive and lock binaries.
+  const killCalls = [];
+  const fakeChild = new EventEmitter();
+  fakeChild.pid = 42424;
+  fakeChild.exitCode = null;
+  fakeChild.signalCode = null;
+  fakeChild.kill = () => { killCalls.push("kill"); };
+  terminateChildTree(fakeChild, {
+    platform: "win32",
+    execFileImpl(cmd, args) {
+      killCalls.push([cmd, args]);
+    },
+  });
+  assert.strictEqual(killCalls[0], "kill");
+  assert.deepStrictEqual(killCalls[1], ["taskkill.exe", ["/pid", "42424", "/t", "/f"]]);
+
+  // While Codex CLI is updating, new app-server calls must pause cleanly and
+  // any active widget-owned app-server child must be drained before npm runs.
+  const tracked = new EventEmitter();
+  tracked.pid = 51515;
+  tracked.exitCode = null;
+  tracked.signalCode = null;
+  let drainedEnded = false;
+  let drainedKilled = false;
+  tracked.stdin = { end() { drainedEnded = true; } };
+  tracked.kill = () => {
+    drainedKilled = true;
+    tracked.exitCode = 0;
+    setImmediate(() => tracked.emit("exit", 0));
+  };
+  trackAppServerChild(tracked);
+
+  assert.strictEqual(isCodexAppServerPaused(), false);
+  await withCodexAppServerPaused(async () => {
+    assert.strictEqual(isCodexAppServerPaused(), true);
+    assert.strictEqual(drainedEnded, true, "active app-server stdin must be closed before CLI update");
+    assert.strictEqual(drainedKilled, true, "active app-server must be terminated before CLI update");
+    const pausedAuth = await refreshManagedAuth({ executable: "codex-test-bin", spawnImpl: fakeSpawn });
+    const pausedRate = await readAccountRateLimits({ executable: "codex-test-bin", spawnImpl: fakeSpawn });
+    assert.deepStrictEqual(pausedAuth, { ok: false, reason: "codex-updating" });
+    assert.deepStrictEqual(pausedRate, { ok: false, reason: "codex-updating" });
+  }, { platform: "linux", drainTimeoutMs: 500 });
+  assert.strictEqual(isCodexAppServerPaused(), false, "pause state must always clear after update");
+
   console.log("Codex app-server managed auth refresh tests passed");
 })().catch((err) => {
   console.error(err);

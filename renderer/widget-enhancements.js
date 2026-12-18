@@ -430,6 +430,37 @@
 
       const actions = card.querySelector(".connection-actions");
       if (!actions) return;
+
+      let installButton = actions.querySelector(".cli-install-btn");
+      const showInstall = !!(status && status.installed !== true && status.installSupported && typeof api.installCli === "function");
+      if (!showInstall) {
+        if (installButton) installButton.remove();
+      } else {
+        if (!installButton) {
+          installButton = document.createElement("button");
+          installButton.type = "button";
+          installButton.className = "btn subtle compact-btn cli-install-btn";
+          installButton.dataset.cliInstall = providerId;
+          installButton.textContent = "CLI 설치";
+          actions.appendChild(installButton);
+        }
+        installButton.onclick = async () => {
+          installButton.disabled = true;
+          setHubMessage(`${status.label || providerId} CLI를 설치하는 중...`);
+          try {
+            const result = await api.installCli(providerId);
+            if (!result || !result.ok) throw new Error((result && (result.error || result.reason)) || "CLI 설치 실패");
+            setHubMessage(`${status.label || providerId} CLI 설치를 완료했습니다. 사용량을 다시 불러옵니다...`);
+            await refreshCliVersions(true);
+            if (typeof api.refresh === "function") await api.refresh();
+          } catch (err) {
+            setHubMessage(err.message || String(err), true);
+          } finally {
+            installButton.disabled = false;
+          }
+        };
+      }
+
       let updateButton = actions.querySelector(".cli-update-btn");
       const showUpdate = !!(status && status.updateAvailable && status.updateSupported);
       if (!showUpdate) {

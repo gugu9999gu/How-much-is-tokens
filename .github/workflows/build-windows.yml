@@ -96,6 +96,7 @@ jobs:
           node --check lib/edge-dock.js
           node --check lib/antigravity-bridge.js
           node --check lib/antigravity-cli.js
+          node --check lib/antigravity-quota.js
           node --check lib/providers/antigravity.js
           node --check lib/claude-plans.js
           node --check lib/providers/claude.js

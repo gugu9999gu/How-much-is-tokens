@@ -13,6 +13,12 @@ doNotStore:
 ---
 <!-- leerness:managed -->
 
+## 2026-12-18 — T-0018: Antigravity usage accuracy & Codex CLI Windows EBUSY update recovery (v1.0.54)
+- Antigravity: handled official `agy` unstarted 100% epoch-zero sentinel (`1970-01-01T00:00:00Z`), prevented unauthenticated statusline records from poisoning `antigravity-status.json`, stopped stale snapshots from masking missing/errored `agy`, added `%LOCALAPPDATA%\agy\bin\agy.exe` fallback lookup and in-settings 1-click `CLI 설치`.
+- Codex CLI update: tracked and paused widget-owned `codex app-server` children with Windows `taskkill /t /f` subtree cleanup during updates, evacuated/cleaned stale npm deterministic retire folders (`.codex-*`) before `npm install -g @openai/codex@latest` with atomic rename-and-rollback retry on `EBUSY`, and formatted actionable Korean lock errors.
+- Local verification: complete `npm test` (51/51 suites), `npm run test:renderer-layout` (6/6 Electron smoke scripts), `npm run test:secure-secrets` (3/3 Electron DPAPI smoke scripts), and `npm run leerness:gate` (0 failures) all passed.
+- Live verification on this Windows PC: `updateCli("codex")` upgraded `0.177.3` -> `0.179.0` and succeeded twice consecutively with zero `EBUSY` errors while 5 external `codex.exe` / `codex-code-mode-host.exe` processes remained running undisturbed; live Antigravity `fetchAll` reported `Google AI Pro` with `Gemini 5h`, `Gemini weekly`, `Claude/GPT 5h (100%)`, and `Claude/GPT weekly`.
+
 ## 2026-12-04 — T-0016/T-0017: quota colors and Fable sharing
 - Baseline: `leerness bugfix start T-0016 --repro "node test/visualization.test.js" --expect-bad "every 1% must produce a distinct rendered color"` reproduced the old three-color behavior twice (exit 1).
 - After the change: `node test/visualization.test.js`, `node --check renderer/app.js`, `node --check test/renderer-layout-smoke.js`, and complete `npm test` passed.

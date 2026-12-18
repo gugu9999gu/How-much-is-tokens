@@ -65,6 +65,18 @@ const npmShimResolved = resolveCommand(["codex"], {
 });
 assert.strictEqual(npmShimResolved, "C:\\Users\\test\\AppData\\Roaming\\npm\\codex.cmd");
 
+const agyFallbackResolved = resolveCommand(["agy"], {
+  platform: "win32",
+  env: { LOCALAPPDATA: "C:\\Users\\test\\AppData\\Local" },
+  execFileSyncImpl: () => "",
+  existsSyncImpl: (target) => target === "C:\\Users\\test\\AppData\\Local\\agy\\bin\\agy.exe",
+});
+assert.strictEqual(
+  agyFallbackResolved,
+  "C:\\Users\\test\\AppData\\Local\\agy\\bin\\agy.exe",
+  "agy lookup must fall back to %LOCALAPPDATA%\\agy\\bin\\agy.exe when a running app has a stale PATH",
+);
+
 const commandLine = interactiveLoginCommand("C:\\Tools\\claude.exe", ["auth", "login"], "C:\\Windows\\System32\\cmd.exe");
 assert.ok(commandLine.includes('start "" "C:\\Windows\\System32\\cmd.exe" /d /k'));
 assert.ok(commandLine.includes('call "C:\\Tools\\claude.exe" auth login'));

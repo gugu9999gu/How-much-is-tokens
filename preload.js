@@ -303,6 +303,7 @@ contextBridge.exposeInMainWorld("tokenWidget", {
   getAntigravityAccountManagerStatus: () => getAntigravityManagerStatus(),
   installAntigravityAccountManager: () => installAntigravityManager(),
   getCliVersions: (options) => ipcRenderer.invoke("get-cli-versions", options || {}),
+  installCli: (providerId) => ipcRenderer.invoke("install-cli", providerId),
   updateCli: (providerId) => ipcRenderer.invoke("update-cli", providerId),
   autoUpdateCli: () => ipcRenderer.invoke("auto-update-cli"),
   onCliVersions: (cb) => {

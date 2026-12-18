@@ -535,8 +535,11 @@ function createTray() {
 function mergeCache(providers) {
   return providers.map((provider) => {
     const prev = cache.get(provider.id);
-    if (provider.status === "ok") {
+    if (provider.status === "ok" && provider.usageUnavailable !== true) {
       cache.set(provider.id, provider);
+      return provider;
+    }
+    if (provider.usageUnavailable === true) {
       return provider;
     }
     if (prev && prev.status === "ok" && provider.status === "error") {

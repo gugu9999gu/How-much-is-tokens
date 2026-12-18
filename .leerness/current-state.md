@@ -15,10 +15,11 @@ doNotStore:
 <!-- leerness:managed -->
 # Current State
 
-Updated: 2026-12-04
+Updated: 2026-12-18
 
 ## Now
 - OpenAI·Anthropic API Tracking ID별 월간 비용·토큰·예산 잔여(계산) 및 다계정 저장 <!-- leerness:auto -->
+- T-0018: v1.0.54에서 Windows `codex` CLI 업데이트 시 잔여 npm retire 폴더(`.codex-*`) 및 실행 중 바이너리(`codex-code-mode-host.exe` 등) `EBUSY` 충돌을 해결하고, 위젯 소유 `codex app-server` 일시 정지·하위 프로세스 트리 정리를 추가함. Antigravity 미사용 100% epoch-zero(`1970-01-01T00:00:00Z`) 처리, 유령 statusline 계정 차단, 오래된 스냅샷 오류 은폐 제거 및 설정 내 1클릭 `agy` CLI 설치도 포함함.
 - T-0016/T-0017: v1.0.53에 1% 색상 보간과 Claude Fable 공용 주간 한도 색상 연동 구현. PR #48 및 main 87273fe의 Windows CI 47259223416/47259854389 성공, 공개 배포 run 47259854331 성공. 공개 EXE와 SHA256SUMS 일치 확인.
 - PR #42: OpenAI·Anthropic Tracking ID별 월간 API 비용·토큰·요청 수 조회 및 사용자 예산 잔여 계산(실제 크레딧과 분리) 구현. Windows 테스트·secure-storage·렌더러 smoke 성공, portable build 최종 확인 중.
 - 사용량 카드 사실 칸은 계정 → 결제/한도 갱신 → 버전 → 리셋 쿠폰 순으로 고정했다. Claude 계정 ID는 `oauthAccount.accountUuid`와 OAuth profile `account.uuid`로 표시하고, 간소화 모드에서는 그 칸들의 보조 설명을 숨긴다.

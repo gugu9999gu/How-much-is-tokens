@@ -301,6 +301,63 @@ app.whenReady().then(async () => {
     assert.strictEqual(quotaDisplay.zero, "0%");
     assert.ok(quotaDisplay.invalid.every((value) => value === "감지 안 됨"));
 
+    const antigravityRecovery = await win.webContents.executeJavaScript(`(async () => {
+      // 1) Unstarted 3p-5h (100%, resetAt: null) alongside 3p-weekly (50%) must show 100% with weekly warning color.
+      const agFull = {
+        id: 'antigravity', providerId: 'antigravity', name: 'Antigravity', status: 'ok', plan: 'Google AI Pro',
+        remainingPct: 49,
+        windows: [
+          { id: 'gemini-5h', label: 'Gemini 5시간 한도', remainingPct: 73, resetAt: Date.now() + 3600000 },
+          { id: 'gemini-weekly', label: 'Gemini 주간 한도', remainingPct: 49, resetAt: Date.now() + 86400000 },
+          { id: '3p-5h', label: 'Claude/GPT 5시간 한도', remainingPct: 100, usedPct: 0, resetAt: null },
+          { id: '3p-weekly', label: 'Claude/GPT 주간 한도', remainingPct: 50, resetAt: Date.now() + 86400000 },
+        ],
+      };
+      const wrap = document.createElement('div');
+      wrap.innerHTML = renderCompactQuotas(agFull);
+      const rows = [...wrap.querySelectorAll('.compact-quota')];
+      const thirdParty5h = rows.find((row) => row.textContent.includes('Claude/GPT 5시간 한도'));
+      const thirdParty5hValue = thirdParty5h ? thirdParty5h.querySelector('b').textContent : '';
+      const thirdParty5hTone = thirdParty5h ? thirdParty5h.querySelector('.track i').style.getPropertyValue('--tone').trim() : '';
+
+      // 2) usageUnavailable: true must not appear as green "연결됨" in connection settings.
+      const prevPayload = latestConnectionPayload;
+      latestConnectionPayload = {
+        providers: [{ id: 'antigravity', providerId: 'antigravity', name: 'Antigravity', status: 'ok', usageUnavailable: true }],
+      };
+      const unavailableState = connectionState('antigravity');
+      latestConnectionPayload = prevPayload;
+
+      // 3) Missing agy CLI with installSupported: true must render an in-card "CLI 설치" button.
+      window.tokenWidget.emitCliVersionsForTest([
+        { providerId: 'antigravity', label: 'Antigravity', installed: false, installSupported: true, updateSupported: false, autoUpdate: true },
+      ]);
+      const installBtn = document.querySelector('[data-connection-provider="antigravity"] .cli-install-btn');
+      const installLabel = installBtn ? installBtn.textContent : '';
+      if (installBtn) {
+        installBtn.click();
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+      const installBtnAfter = !!document.querySelector('[data-connection-provider="antigravity"] .cli-install-btn');
+      return {
+        thirdParty5hValue,
+        thirdParty5hTone,
+        expectedWeeklyTone: tone(50),
+        unavailableTone: unavailableState.tone,
+        unavailableLabel: unavailableState.label,
+        installLabel,
+        installCalls: window.tokenWidget.getCliInstallCallsForTest(),
+        installBtnAfter,
+      };
+    })()`);
+    assert.strictEqual(antigravityRecovery.thirdParty5hValue, "100%", "unstarted 3p-5h bucket must display 100% instead of 감지 안 됨");
+    assert.strictEqual(antigravityRecovery.thirdParty5hTone, antigravityRecovery.expectedWeeklyTone, "3p-5h 100% bar color must still reflect 3p-weekly allowance");
+    assert.strictEqual(antigravityRecovery.unavailableTone, "attention", "usageUnavailable provider must not show connected tone");
+    assert.strictEqual(antigravityRecovery.unavailableLabel, "연결 확인 필요");
+    assert.strictEqual(antigravityRecovery.installLabel, "CLI 설치", "missing agy CLI must expose an install button in Settings");
+    assert.deepStrictEqual(antigravityRecovery.installCalls, ["antigravity"]);
+    assert.strictEqual(antigravityRecovery.installBtnAfter, false, "install button must disappear once agy CLI is installed");
+
     assert.ok(compactMeta.falCredit.includes("$42.50"), "compact mode must show held credits when AI usage is zero");
     assert.strictEqual(compactMeta.elevenCredit, "", "compact mode must keep a usage meter from being repeated as credits");
     assert.ok(compactMeta.codexCredit.includes("1200"), "compact mode must show Codex credits while a quota window is still in use");

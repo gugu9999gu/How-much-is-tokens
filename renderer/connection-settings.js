@@ -46,7 +46,8 @@ function providerRows(providerId) {
 
 function connectionState(providerId) {
   const rows = providerRows(providerId);
-  const connected = rows.filter((row) => row.status === "ok");
+  const connected = rows.filter((row) => row.status === "ok" && row.usageUnavailable !== true);
+  const unavailable = rows.filter((row) => row.status === "ok" && row.usageUnavailable === true);
   const login = rows.filter((row) => row.status === "login");
   const errors = rows.filter((row) => row.status === "error");
   const registered = rows.filter((row) => row.status !== "missing").length;
@@ -59,7 +60,7 @@ function connectionState(providerId) {
     };
   }
   if (login.length) return { tone: "attention", label: "다시 로그인 필요", action: "로그인", registered };
-  if (errors.length) return { tone: "attention", label: "연결 확인 필요", action: "다시 시도", registered };
+  if (errors.length || unavailable.length) return { tone: "attention", label: "연결 확인 필요", action: "다시 시도", registered };
   return { tone: "missing", label: "연결 안 됨", action: "로그인", registered: 0 };
 }
 
@@ -80,6 +81,9 @@ function failureCopy(result, provider) {
   const reason = result && result.reason;
   if (reason === "cli-not-found") {
     const commands = Array.isArray(result.commands) ? result.commands.join(" / ") : provider.label;
+    if (provider && provider.id === "antigravity") {
+      return `${commands} CLI를 찾지 못했습니다. 위 카드의 ‘CLI 설치’ 버튼을 누르거나 공식 agy CLI 설치 후 다시 시도하세요.`;
+    }
     return `${commands} CLI를 찾지 못했습니다. CLI 설치 후 다시 시도하거나 고급 설정의 수동 연결을 사용하세요.`;
   }
   if (reason === "unsupported-platform") return "현재 로그인 실행은 Windows와 macOS에서 지원합니다.";
