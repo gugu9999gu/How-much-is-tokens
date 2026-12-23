@@ -1,10 +1,11 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, dialog } = require("electron");
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, dialog, powerMonitor } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const { loadSettings, saveSettings, resetSettings } = require("./lib/settings");
 require("./lib/openrouter-main-integration");
 require("./lib/api-providers-main-integration");
 const { fetchAll } = require("./lib/usage");
+const { createRefreshController } = require("./lib/refresh-controller");
 const { applyAlwaysOnTop: setWindowAlwaysOnTop } = require("./lib/window-behavior");
 const {
   pointInRect,
@@ -46,8 +47,6 @@ if (!gotTheLock) {
 
 let win = null;
 let tray = null;
-let refreshTimer = null;
-let fetching = false;
 let alwaysOnTopRetry = null;
 let edgePollTimer = null;
 let edgeAnimationTimer = null;
@@ -57,6 +56,7 @@ let edgeDisplayId = null;
 let edgeOutsideSince = 0;
 let edgeGraceUntil = 0;
 let edgeConfigRevision = 0;
+let lastProviders = [];
 const cache = new Map();
 
 function iconPath() {
@@ -426,6 +426,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      backgroundThrottling: false,
     },
   });
 
@@ -549,31 +550,45 @@ function mergeCache(providers) {
   });
 }
 
-async function refreshUsage(force) {
-  if (fetching) return;
-  fetching = true;
+function sendUsageToRenderer(payload) {
+  if (!win || win.isDestroyed()) return;
   try {
-    const settings = loadSettings();
-    const result = await fetchAll(settings);
-    result.providers = mergeCache(result.providers);
-    result.forced = !!force;
-    win?.webContents.send("usage", { ...result, settings });
-  } catch (err) {
-    win?.webContents.send("usage", {
-      fetchedAt: Date.now(),
-      providers: [],
-      error: err.message,
-      settings: loadSettings(),
+    win.webContents.send("usage", payload);
+  } catch {}
+}
+
+const refreshController = createRefreshController({
+  loadSettings,
+  runFetch: (settings) => fetchAll(settings),
+  onSuccess: (result, settings, meta) => {
+    const providers = mergeCache(result.providers);
+    lastProviders = providers;
+    sendUsageToRenderer({
+      ...result,
+      providers,
+      forced: !!(meta && meta.force),
+      settings,
     });
-  } finally {
-    fetching = false;
-  }
+  },
+  onError: (err, settings) => {
+    const fallbackProviders = lastProviders.length
+      ? lastProviders.map((provider) => ({ ...provider, stale: true }))
+      : [];
+    sendUsageToRenderer({
+      fetchedAt: Date.now(),
+      providers: fallbackProviders,
+      error: (err && err.message) || String(err),
+      settings: settings || loadSettings(),
+    });
+  },
+});
+
+function refreshUsage(force) {
+  return refreshController.refresh(!!force);
 }
 
 function scheduleRefresh() {
-  if (refreshTimer) clearInterval(refreshTimer);
-  const seconds = Math.max(20, Number(loadSettings().refreshSeconds) || 60);
-  refreshTimer = setInterval(() => refreshUsage(false), seconds * 1000);
+  refreshController.schedule();
 }
 
 ipcMain.handle("refresh", async () => {
@@ -676,9 +691,12 @@ app.whenReady().then(() => {
   screen.on("display-metrics-changed", refreshForDisplayChange);
   screen.on("display-added", refreshForDisplayChange);
   screen.on("display-removed", refreshForDisplayChange);
+  powerMonitor.on("resume", () => refreshController.onSystemResume());
+  powerMonitor.on("unlock-screen", () => refreshController.onScreenUnlock());
 });
 
 app.on("before-quit", () => {
+  refreshController.stop();
   stopEdgePolling();
   cancelEdgeAnimation();
   if (alwaysOnTopRetry) clearTimeout(alwaysOnTopRetry);

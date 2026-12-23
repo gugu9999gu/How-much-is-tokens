@@ -56,6 +56,9 @@ jobs:
           node --check preload.js
           node --check lib/usage.js
           node --check lib/usage-cache.js
+          node --check lib/refresh-controller.js
+          node --check lib/http.js
+          node --check lib/paths.js
           node --check lib/account-identity.js
           node --check lib/account-display-identity.js
           node --check lib/account-dedupe.js
@@ -148,6 +151,7 @@ jobs:
           node --check test/account-display-identity.test.js
           node --check test/account-dedupe.test.js
           node --check test/widget-enhancements.test.js
+          node --check test/refresh-reliability.test.js
           node --check test/repository-split-leerness.test.js
           node --check test/renderer-layout-smoke.js
           node --check test/renderer-layout-preload.js
