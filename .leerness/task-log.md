@@ -70,3 +70,6 @@ doNotStore:
 
 ## 2026-12-18
 - v1.0.54 공개 배포 완료 (`main` `6311f02`, `gugu9999gu/How-much-is-tokens-releases` `v1.0.54`, EXE SHA-256 `77ff36a2b06fcff825c34930725a0835f6640067e10bbc8cdc30d5f91eaf74a8`). Windows `codex` CLI 업데이트 `EBUSY` 복구·위젯 소유 `codex app-server` 일시 정지/프로세스 트리 정리 및 Antigravity 사용량·CLI 설치 복구 반영.
+
+## 2026-12-22
+- v1.0.55 공개 배포 완료 (`main` `21f16ae`, Windows CI `51205957304`, 공개 배포 `51205957352`, `gugu9999gu/How-much-is-tokens-releases` `v1.0.55`, EXE SHA-256 `1f4f6bd484d4635c9654536449cc2fbcca9ea1fc4af04916f5ca5eecfaea8c78`). 실행 중이던 v1.0.54 위젯의 주기적 추적 멈춤 원인(HTTP 미종료 프로미스 -> `Promise.all` 무기한 대기 -> `fetching` 락 고착) 진단 후 하드 타임아웃·공급자 격리·`RefreshController` 워치독/절전 복구·서브프로세스 트리 종료를 반영.
